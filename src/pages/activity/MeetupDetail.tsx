@@ -105,10 +105,10 @@ const MeetupDetail: React.FC = () => {
     ...(meetup?.feedback_images?.length
       ? [{ id: 3, label: '回顾', title: '往期活动反馈' }]
       : []),
-    { id: 2, label: '发起', title: '组织者' },
     ...(meetup?.is_recurring && episode && speakerSignups.length > 0
       ? [{ id: 4, label: '分享者', title: '本期分享者' }]
       : []),
+    { id: 2, label: '组织者', title: '组织者' },
   ];
 
   // 模态框状态
@@ -180,6 +180,14 @@ const MeetupDetail: React.FC = () => {
           section.getBoundingClientRect().top <= window.innerHeight * 0.4
         )
           current = i;
+      }
+      // 最后一节较短，滚到底时可能仍达不到视口 40% 的位置。
+      if (
+        window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >=
+          document.documentElement.scrollHeight - 1
+      ) {
+        current = sectionItems[sectionItems.length - 1].id;
       }
       setActiveSection(current);
     };
@@ -988,39 +996,6 @@ const MeetupDetail: React.FC = () => {
               </Box>
             )}
 
-            {/* 组织者信息 */}
-            <Box
-              id="meetup-section-2"
-              sx={{
-                scrollMarginTop: 96,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.5,
-                py: 2.5,
-                borderTop: meetup.feedback_images?.length
-                  ? 'none'
-                  : '1px solid #e8dfd3',
-                borderBottom: '1px solid #e8dfd3',
-                mb: 3,
-              }}
-            >
-              <Avatar
-                sx={{ width: 32, height: 32, bgcolor: '#ff7f50', fontSize: 15 }}
-              >
-                {meetup.creator.charAt(0)}
-              </Avatar>
-              <Box>
-                <Typography
-                  sx={{ fontSize: 10, letterSpacing: 2, color: '#9a9187' }}
-                >
-                  活动发起人
-                </Typography>
-                <Typography sx={{ fontSize: 14, color: '#333333' }}>
-                  {meetup.creator}
-                </Typography>
-              </Box>
-            </Box>
-
             {/* 分享报名（循环活动专属） */}
             {meetup.is_recurring && episode && (
               <Card
@@ -1166,6 +1141,39 @@ const MeetupDetail: React.FC = () => {
                 </Typography>
               </Card>
             )}
+
+            {/* 组织者信息 */}
+            <Box
+              id="meetup-section-2"
+              sx={{
+                scrollMarginTop: 96,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.5,
+                py: 2.5,
+                borderTop: meetup.feedback_images?.length
+                  ? 'none'
+                  : '1px solid #e8dfd3',
+                borderBottom: '1px solid #e8dfd3',
+                mb: 3,
+              }}
+            >
+              <Avatar
+                sx={{ width: 32, height: 32, bgcolor: '#ff7f50', fontSize: 15 }}
+              >
+                {meetup.creator.charAt(0)}
+              </Avatar>
+              <Box>
+                <Typography
+                  sx={{ fontSize: 10, letterSpacing: 2, color: '#9a9187' }}
+                >
+                  活动发起人
+                </Typography>
+                <Typography sx={{ fontSize: 14, color: '#333333' }}>
+                  {meetup.creator}
+                </Typography>
+              </Box>
+            </Box>
 
             {/* 操作按钮 */}
             <Box
