@@ -1,0 +1,206 @@
+.meetup-invitation {
+  --invite-ink: #333333;
+  background:
+    radial-gradient(ellipse at 95% 0%, #ff7f5010, transparent 45%), #fffcf8 !important;
+  color: var(--invite-ink);
+  isolation: isolate;
+}
+.meetup-invitation > .MuiContainer-root {
+  padding-top: 24px;
+}
+
+.meetup-invitation .MuiCard-root {
+  color: var(--invite-ink);
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.meetup-invitation h6 {
+  font-size: 20px !important;
+  letter-spacing: 0.04em !important;
+}
+.meetup-invitation h1,
+.meetup-invitation h2 {
+  color: #333333 !important;
+}
+.meetup-invitation .MuiButton-root,
+.meetup-invitation .MuiIconButton-root {
+  background-image: none !important;
+  box-shadow: none !important;
+  color: #c6532b;
+}
+.meetup-invitation .MuiButton-contained {
+  background: var(--primary, #ff7f50) !important;
+  color: #ffffff !important;
+  border-radius: 24px;
+}
+.meetup-invitation .MuiButton-root.Mui-disabled {
+  background: #f0ece8 !important;
+  color: #99918a !important;
+}
+.meetup-invitation [id^='meetup-section-'] {
+  border-color: #eddfd4 !important;
+}
+.meetup-invitation #meetup-description {
+  color: #625c55 !important;
+}
+.meetup-invitation nav[aria-label='活动章节'] {
+  background: #fffcf8cc !important;
+  border-radius: 0 20px 20px 0;
+}
+.meetup-invitation nav[aria-label='活动章节'] button {
+  color: #a79a90;
+}
+.meetup-invitation nav[aria-label='活动章节'] [aria-current='location'] {
+  color: #c6532b;
+  filter: drop-shadow(0 0 7px #ff7f5033);
+}
+.meetup-invitation > .MuiBox-root:last-of-type {
+  border-color: #eddfd4;
+}
+.meetup-invitation .invitation-eyebrow {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: #9c7260;
+  margin-bottom: 4px;
+}
+.meetup-invitation .invitation-spark {
+  color: #ff7f50;
+}
+.meetup-invitation .invitation-feedback {
+  padding-top: 12px;
+  border-top: 1px solid #eddfd4;
+}
+.meetup-invitation .invitation-feedback [aria-roledescription='轮播'] {
+  margin-top: 4px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+.meetup-invitation
+  .invitation-feedback
+  [aria-roledescription='轮播']
+  > .MuiBox-root:first-child {
+  margin: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.meetup-invitation .invitation-feedback [aria-roledescription='轮播'] img {
+  border-radius: 0;
+  mix-blend-mode: multiply;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .meetup-invitation .invitation-feedback {
+    animation: invitation-arrive 0.8s ease both;
+  }
+  @keyframes invitation-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+.meetup-invitation nav[aria-label='活动章节'] button {
+  min-height: 48px;
+  font-size: 10px;
+  border-radius: 0;
+}
+.meetup-invitation nav[aria-label='活动章节'] [aria-current='location'] {
+  background: #ff7f5014;
+  filter: none;
+  border-left: 2px solid var(--primary, #ff7f50);
+}
+.meetup-invitation
+  .invitation-feedback
+  [aria-roledescription='轮播']
+  > .MuiBox-root:first-child {
+  margin: 0;
+}
+
+.meetup-invitation .feedback-controls .MuiIconButton-root {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  color: #80766e;
+  background: transparent;
+}
+.meetup-invitation .feedback-controls .MuiIconButton-root:hover {
+  background: #ff7f5010;
+  color: #c6532b;
+}
+@media (min-width: 900px) {
+  .meetup-invitation nav[aria-label='活动章节'] {
+    width: 96px;
+    padding: 8px 0;
+    border-radius: 12px;
+    border: 1px solid #eddfd4;
+  }
+  .meetup-invitation nav[aria-label='活动章节'] button {
+    min-height: 48px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 10px 14px;
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+}
+/* 预览弹窗挂在 body，和页面轮播共用贴边按钮。 */
+.feedback-image-arrow.MuiIconButton-root {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  width: 44px;
+  height: 48px;
+  padding: 2px;
+  background: transparent;
+  box-shadow: none;
+}
+.feedback-image-arrow.MuiIconButton-root:hover {
+  background: transparent;
+  transform: translateY(-50%);
+}
+.feedback-image-arrow.MuiIconButton-root .MuiSvgIcon-root {
+  color: #b8421d;
+  font-size: 24px;
+}
+.feedback-image-arrow.MuiIconButton-root:is(:hover, :focus-visible)
+  .MuiSvgIcon-root {
+  color: #ff7f50;
+}
+.feedback-image-arrow.MuiIconButton-root:focus-visible {
+  outline: 2px solid #c6532b;
+  outline-offset: -2px;
+}
+
+@keyframes feedback-image-enter {
+  from {
+    opacity: 0.4;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 899px) {
+  .meetup-invitation .invitation-feedback {
+    margin-left: 0;
+    margin-right: 0;
+    overflow: visible;
+  }
+}
+
+.meetup-invitation .feedback-controls .MuiIconButton-root {
+  height: 40px;
+}
+.meetup-invitation .invitation-feedback h6 {
+  white-space: normal;
+  overflow: visible;
+  line-height: 1.5;
+}

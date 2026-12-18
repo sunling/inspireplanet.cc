@@ -67,6 +67,7 @@ export interface Meetup {
 
   // 是否跳过登录报名
   skip_login?: boolean;
+  feedback_images?: string[];
 }
 
 export interface MeetupRequest extends Omit<Meetup, 'id'> {}
@@ -444,6 +445,7 @@ async function handleUpdate(event: NetlifyEvent): Promise<NetlifyResponse> {
       'default_theme',
       'survey_id',
       'skip_login',
+      'feedback_images',
     ];
 
     allowedFields.forEach((key) => {
