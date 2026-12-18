@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import './MeetupDetail.css';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   meetupsApi,
@@ -41,6 +42,7 @@ import {
   Menu,
   MenuItem,
 } from '@mui/material';
+import MeetupFeedback from '../../components/MeetupFeedback';
 import EditIcon from '@mui/icons-material/Edit';
 import { Close as CloseIcon } from '@mui/icons-material';
 import { QRCodeSVG as QRCode } from 'qrcode.react';
@@ -60,6 +62,7 @@ import { hasQuestionValue } from '../../utils/meetup';
 import { hasMeetupEpisodes } from '../../utils/meetupParticipantCount';
 
 const MeetupDetail: React.FC = () => {
+  const [activeSection, setActiveSection] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -95,6 +98,18 @@ const MeetupDetail: React.FC = () => {
   const [episodeThemeInput, setEpisodeThemeInput] = useState('');
   const [episodeDescInput, setEpisodeDescInput] = useState('');
   const [episodeSaving, setEpisodeSaving] = useState(false);
+
+  const sectionItems = [
+    { id: 0, label: '概览', title: '活动概览' },
+    { id: 1, label: '介绍', title: '活动介绍' },
+    ...(meetup?.feedback_images?.length
+      ? [{ id: 3, label: '回顾', title: '往期活动反馈' }]
+      : []),
+    ...(meetup?.is_recurring && episode && speakerSignups.length > 0
+      ? [{ id: 4, label: '分享者', title: '本期分享者' }]
+      : []),
+    { id: 2, label: '组织者', title: '组织者' },
+  ];
 
   // 模态框状态
   const [showRSVPDialog, setShowRSVPDialog] = useState(false);
@@ -153,6 +168,33 @@ const MeetupDetail: React.FC = () => {
 
     loadMeetupDetail(meetupId);
   }, [location.search]); // 依赖location.search而不是id
+
+  useEffect(() => {
+    if (!meetup || isLoading) return;
+    const updateSection = () => {
+      let current = 0;
+      for (const { id: i } of sectionItems.slice(1)) {
+        const section = document.getElementById(`meetup-section-${i}`);
+        if (
+          section &&
+          section.getBoundingClientRect().top <= window.innerHeight * 0.4
+        )
+          current = i;
+      }
+      // 最后一节较短，滚到底时可能仍达不到视口 40% 的位置。
+      if (
+        window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >=
+          document.documentElement.scrollHeight - 1
+      ) {
+        current = sectionItems[sectionItems.length - 1].id;
+      }
+      setActiveSection(current);
+    };
+    updateSection();
+    window.addEventListener('scroll', updateSection, { passive: true });
+    return () => window.removeEventListener('scroll', updateSection);
+  }, [meetup, isLoading, episode, speakerSignups.length]);
 
   // 加载活动详情数据
   const loadMeetupDetail = async (meetupId: string) => {
@@ -635,36 +677,10 @@ const MeetupDetail: React.FC = () => {
       !Number.isFinite(limitRaw) || limitRaw <= 0 || limitRaw === -1;
 
     return (
-      <Box sx={{ mt: 4, overflow: 'hidden' }}>
+      <Box sx={{ mt: 4, display: 'flow-root' }}>
         <Box
           sx={{ maxWidth: '600px', margin: '0 auto', marginBottom: '1.5rem' }}
         >
-          {(() => {
-            const cover = meetup.cover;
-            const qr = meetup.cover;
-            const isQrLike =
-              typeof cover === 'string' &&
-              /qr|qrcode|barcode|wechat/i.test(cover);
-            const shouldShow = !!cover && cover !== qr && !isQrLike;
-            return shouldShow ? (
-              <Box
-                component="img"
-                src={cover as string}
-                alt={meetup.title}
-                onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
-                  e.currentTarget.src = '/images/mistyblue.png';
-                }}
-                sx={{
-                  width: '100%',
-                  height: { xs: '180px', sm: '220px', md: '280px' },
-                  objectFit: 'cover',
-                  display: 'block',
-                  backgroundColor: '#f4eee6',
-                  borderRadius: '8px',
-                }}
-              />
-            ) : null;
-          })()}
           <Box sx={{ padding: { xs: '1rem', md: '1.5rem' } }}>
             <Box sx={{ display: 'flex', alignItems: 'center', mb: 2, gap: 2 }}>
               <Chip
@@ -693,7 +709,7 @@ const MeetupDetail: React.FC = () => {
                 component="h1"
                 sx={{
                   fontWeight: 'bold',
-                  color: '#333',
+                  color: '#625c55',
                   fontSize: { xs: '1.5rem', sm: '1.8rem', md: '2rem' },
                   flex: 1,
                 }}
@@ -719,118 +735,155 @@ const MeetupDetail: React.FC = () => {
               )}
             </Box>
 
-            {/* 基本信息 */}
-            <Card
-              sx={{
-                marginBottom: '1.5rem',
-                padding: '1rem',
-                borderRadius: '0.5rem',
-                backgroundColor: '#f8f9fa',
-              }}
+            <Box
+              component="section"
+              aria-label="活动基本信息"
+              sx={{ mb: 2.5, color: '#625c55', fontSize: 16, lineHeight: 1.6 }}
             >
-              <Typography sx={{ mb: 2, color: '#555', fontSize: '1.2rem' }}>
-                基本信息
-              </Typography>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
-                <Box
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    bgcolor: '#f4eee6',
-                    px: 1.25,
-                    py: 0.75,
-                    borderRadius: 1,
-                  }}
-                >
-                  <span style={{ marginRight: '0.5rem' }}>📅</span>
-                  <span>
-                    {formattedDate}（{weekday}）
-                  </span>
+              <Box
+                sx={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  columnGap: 1,
+                  rowGap: 0.25,
+                  alignItems: 'baseline',
+                }}
+              >
+                <Box component="span" sx={{ color: '#333', fontWeight: 500 }}>
+                  {formattedDate} {weekday}
                 </Box>
                 <Box
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    bgcolor: '#f4eee6',
-                    px: 1.25,
-                    py: 0.75,
-                    borderRadius: 1,
-                  }}
+                  component="span"
+                  sx={{ color: '#c6532b', fontWeight: 500 }}
                 >
-                  <span style={{ marginRight: '0.5rem' }}>🕐</span>
-                  <span>{formattedTime}</span>
+                  {formattedTime}
                 </Box>
                 {meetup.duration && (
-                  <Box
-                    sx={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      bgcolor: '#f4eee6',
-                      px: 1.25,
-                      py: 0.75,
-                      borderRadius: 1,
-                    }}
-                  >
-                    <span style={{ marginRight: '0.5rem' }}>⏱️</span>
-                    <span>{meetup.duration} 小时</span>
+                  <Box component="span" sx={{ fontSize: 14 }}>
+                    · {meetup.duration} 小时
                   </Box>
                 )}
-                {meetup.location && (
-                  <Box
-                    sx={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      bgcolor: '#f4eee6',
-                      px: 1.25,
-                      py: 0.75,
-                      borderRadius: 1,
-                      maxWidth: '100%',
-                    }}
-                  >
-                    <span style={{ marginRight: '0.5rem' }}>📍</span>
-                    <span style={{ wordBreak: 'break-all' }}>
-                      {meetup.location}
-                    </span>
-                  </Box>
-                )}
-
+              </Box>
+              {meetup.location && (
                 <Box
                   sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    bgcolor: '#f4eee6',
-                    px: 1.25,
-                    py: 0.75,
-                    borderRadius: 1,
+                    mt: 0.75,
+                    display: 'flex',
+                    gap: 1,
+                    alignItems: 'baseline',
                   }}
                 >
-                  <span style={{ marginRight: '0.5rem' }}>👥</span>
-                  <span>
-                    {isUnlimited ? '人数不限' : `最多 ${limitRaw} 人`}
-                  </span>
+                  <Box
+                    component="span"
+                    sx={{ flexShrink: 0, color: '#80766e', fontSize: 14 }}
+                  >
+                    地点
+                  </Box>
+                  <Box
+                    component="span"
+                    sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
+                  >
+                    {meetup.location}
+                  </Box>
                 </Box>
+              )}
+              <Box sx={{ mt: 0.5, color: '#80766e', fontSize: 14 }}>
+                {isUnlimited ? '人数不限' : `最多 ${limitRaw} 人`}
               </Box>
-            </Card>
+            </Box>
 
             {/* 活动介绍 */}
-            <Card sx={{ mb: 4, borderRadius: '8px', padding: '1rem' }}>
-              <Typography variant="h6" sx={{ mb: 2, color: '#555' }}>
+            <Card
+              id="meetup-section-1"
+              sx={{
+                scrollMarginTop: 80,
+                mb: 4,
+                borderRadius: 0,
+                boxShadow: 'none',
+                bgcolor: 'transparent',
+                borderTop: '1px solid #e8dfd3',
+                padding: { xs: '20px 0', md: '24px 16px' },
+              }}
+            >
+              <Typography variant="h6" sx={{ mb: 2, color: '#625c55' }}>
                 活动介绍
               </Typography>
               <Box
+                id="meetup-description"
                 sx={{
-                  p: 3,
-                  borderRadius: 1,
-                  bgcolor: '#f4eee6',
-                  whiteSpace: 'pre-line',
-                  lineHeight: 1.8,
-                  wordBreak: 'break-word',
-                  overflowWrap: 'break-word',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  fontSize: { xs: 16, sm: 16 },
+                  lineHeight: 1.85,
+                  color: '#625c55',
+                  overflowWrap: 'anywhere',
                 }}
               >
-                {meetup.is_recurring && episode?.description
+                {(meetup.is_recurring && episode?.description
                   ? episode.description
-                  : meetup.description}
+                  : meetup.description
+                )
+                  .split(/\n\s*\n/)
+                  .filter(Boolean)
+                  .map((paragraph, index) => (
+                    <Box
+                      key={index}
+                      sx={{
+                        mb: 2.5,
+                        ...(index === 0 && {
+                          pl: 2,
+                          py: 0.5,
+                          borderLeft: '3px solid #ff7f50',
+                          mb: 3,
+                        }),
+                      }}
+                    >
+                      {paragraph
+                        .trim()
+                        .split('\n')
+                        .map((line, lineIndex) => {
+                          const text = line.trim();
+                          const labeled = text.match(
+                            /^([^：:]{2,8})[：:](.+)$/
+                          );
+                          const heading =
+                            !labeled &&
+                            text.length <= 16 &&
+                            !/[，。；！？,.!?]/.test(text);
+                          return (
+                            <Typography
+                              key={lineIndex}
+                              component="p"
+                              sx={{
+                                m: 0,
+                                mb: labeled ? 1.5 : 0.5,
+                                lineHeight: 1.85,
+                                fontSize: index === 0 ? 18 : 16,
+                                fontWeight: index === 0 || heading ? 600 : 400,
+                                color:
+                                  index === 0 || heading ? '#333' : '#625c55',
+                                ...(heading && { mt: 1, mb: 1.5 }),
+                              }}
+                            >
+                              {labeled ? (
+                                <>
+                                  <Box
+                                    component="strong"
+                                    sx={{ color: '#333', fontWeight: 600 }}
+                                  >
+                                    {labeled[1]}
+                                    {text.includes('：') ? '：' : ':'}
+                                  </Box>
+                                  {labeled[2]}
+                                </>
+                              ) : (
+                                text
+                              )}
+                            </Typography>
+                          );
+                        })}
+                    </Box>
+                  ))}
               </Box>
               {roundtableDate && (
                 <Box
@@ -849,7 +902,10 @@ const MeetupDetail: React.FC = () => {
                     size="medium"
                     onClick={handleJoinMeetup}
                     disabled={isActionLoading || isCurrentUserRSVPed}
-                    sx={{ textTransform: 'none' }}
+                    sx={{
+                      textTransform: 'none',
+                      display: { xs: 'none', md: 'inline-flex' },
+                    }}
                   >
                     {isCurrentUserRSVPed ? '已报名' : '报名参加'}
                   </Button>
@@ -875,30 +931,82 @@ const MeetupDetail: React.FC = () => {
               )}
             </Card>
 
-            {/* 组织者信息 */}
-            <Card sx={{ mb: 4, padding: '1rem', borderRadius: '8px' }}>
-              <Typography variant="h6" sx={{ mb: 2, color: '#555' }}>
-                组织者信息
-              </Typography>
+            {(meetup.cover || meetup.qrcode) && (
               <Box
+                component="section"
+                aria-label="活动联系二维码"
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  bgcolor: '#f4eee6',
-                  p: 3,
-                  borderRadius: 1,
+                  gap: 2,
+                  py: 2.5,
+                  mb: 2,
+                  borderTop: '1px solid #eddfd4',
                 }}
               >
-                <Avatar sx={{ mr: 2, bgcolor: '#ff7f50' }}>
-                  {meetup.creator.charAt(0)}
-                </Avatar>
-                <Typography variant="h6">{meetup.creator}</Typography>
+                <Button
+                  onClick={() => setShowQRModal(true)}
+                  aria-label="放大活动二维码"
+                  sx={{
+                    p: 0.5,
+                    flexShrink: 0,
+                    bgcolor: '#fff',
+                    border: '1px solid #eddfd4',
+                    borderRadius: 2,
+                  }}
+                >
+                  <Box
+                    component="img"
+                    src={meetup.cover || meetup.qrcode}
+                    alt="活动联系二维码"
+                    sx={{
+                      width: 112,
+                      height: 112,
+                      objectFit: 'contain',
+                      display: 'block',
+                    }}
+                  />
+                </Button>
+                <Box>
+                  <Typography sx={{ fontSize: 16, fontWeight: 600 }}>
+                    扫码联系 · 参与活动
+                  </Typography>
+                  <Typography sx={{ mt: 0.5, fontSize: 14, color: '#80766e' }}>
+                    点击放大，扫码或长按识别
+                  </Typography>
+                </Box>
               </Box>
-            </Card>
+            )}
+
+            {!!meetup.feedback_images?.length && (
+              <Box
+                id={
+                  meetup.feedback_images?.length
+                    ? 'meetup-section-3'
+                    : undefined
+                }
+                sx={{ scrollMarginTop: 80 }}
+              >
+                <MeetupFeedback
+                  showManagement={false}
+                  key={meetup.id}
+                  meetup={meetup}
+                  onSaved={setMeetup}
+                />
+              </Box>
+            )}
 
             {/* 分享报名（循环活动专属） */}
             {meetup.is_recurring && episode && (
-              <Card sx={{ mb: 4, padding: '1rem', borderRadius: '8px' }}>
+              <Card
+                id="meetup-section-4"
+                sx={{
+                  scrollMarginTop: 80,
+                  mb: 4,
+                  padding: '1rem',
+                  borderRadius: '8px',
+                }}
+              >
                 <Box
                   sx={{
                     display: 'flex',
@@ -907,7 +1015,7 @@ const MeetupDetail: React.FC = () => {
                     mb: 2,
                   }}
                 >
-                  <Typography variant="h6" sx={{ color: '#555' }}>
+                  <Typography variant="h6" sx={{ color: '#625c55' }}>
                     本期分享者{' '}
                     {speakerSignups.length > 0 && `(${speakerSignups.length})`}
                   </Typography>
@@ -1034,20 +1142,67 @@ const MeetupDetail: React.FC = () => {
               </Card>
             )}
 
+            {/* 组织者信息 */}
+            <Box
+              id="meetup-section-2"
+              sx={{
+                scrollMarginTop: 96,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.5,
+                py: 2.5,
+                borderTop: meetup.feedback_images?.length
+                  ? 'none'
+                  : '1px solid #e8dfd3',
+                borderBottom: '1px solid #e8dfd3',
+                mb: 3,
+              }}
+            >
+              <Avatar
+                sx={{ width: 32, height: 32, bgcolor: '#ff7f50', fontSize: 15 }}
+              >
+                {meetup.creator.charAt(0)}
+              </Avatar>
+              <Box>
+                <Typography
+                  sx={{ fontSize: 10, letterSpacing: 2, color: '#9a9187' }}
+                >
+                  活动发起人
+                </Typography>
+                <Typography sx={{ fontSize: 14, color: '#333333' }}>
+                  {meetup.creator}
+                </Typography>
+              </Box>
+            </Box>
+
             {/* 操作按钮 */}
-            <Box sx={{ mt: 4, textAlign: 'center' }}>
+            <Box
+              sx={{
+                mt: 2,
+                textAlign: 'center',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 1,
+                '& .MuiButton-root, & .MuiIconButton-root': {
+                  boxShadow: 'none',
+                  backgroundImage: 'none',
+                  fontSize: 12,
+                },
+              }}
+            >
               <Box
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  mb: 2,
+                  mb: 0,
                 }}
               >
                 <Button
                   variant="text"
                   onClick={handleViewParticipants}
-                  startIcon={<span>👥</span>}
                   sx={{ textTransform: 'none' }}
                 >
                   {participants.length}
@@ -1062,7 +1217,7 @@ const MeetupDetail: React.FC = () => {
                         to={`/edit-meetup?id=${meetup.id}`}
                         sx={{ ml: 1, color: 'primary.main' }}
                       >
-                        ✏️
+                        <EditIcon sx={{ fontSize: 16 }} />
                       </IconButton>
                     </Tooltip>
                     <Tooltip title="管理参与者">
@@ -1071,9 +1226,15 @@ const MeetupDetail: React.FC = () => {
                         to={`/meetup-participants?id=${meetup.id}`}
                         sx={{ ml: 1, color: 'primary.main' }}
                       >
-                        👥
+                        <span style={{ fontSize: 12 }}>名单</span>
                       </IconButton>
                     </Tooltip>
+                    <MeetupFeedback
+                      key={`management-${meetup.id}`}
+                      meetup={meetup}
+                      onSaved={setMeetup}
+                      managementOnly
+                    />
                   </>
                 )}
               </Box>
@@ -1115,6 +1276,7 @@ const MeetupDetail: React.FC = () => {
                         ) : undefined
                       }
                       sx={{
+                        display: { xs: 'none', md: 'inline-flex' },
                         py: 1.2,
                         px: 4,
                         fontSize: '1rem',
@@ -1133,22 +1295,174 @@ const MeetupDetail: React.FC = () => {
   };
 
   return (
-    <Box sx={{ minHeight: '100vh', bgcolor: '#fff9f0' }}>
-      <Container maxWidth="lg" sx={{ py: 1 }}>
+    <Box
+      className="meetup-invitation"
+      sx={{
+        minHeight: '100vh',
+        bgcolor: '#fffaf3',
+        '& .MuiButton-root': { boxShadow: 'none', backgroundImage: 'none' },
+        '& .MuiCard-root': {
+          boxShadow: 'none',
+          bgcolor: 'transparent',
+          borderRadius: 0,
+        },
+        '& h6': { fontSize: '1rem', fontWeight: 500, letterSpacing: 1 },
+      }}
+    >
+      <Container
+        maxWidth="lg"
+        sx={{
+          py: 1,
+          pb: 12,
+          pl: { xs: '56px', md: 3 },
+          pr: { xs: 2, md: 3 },
+          maxWidth: '720px !important',
+          width: { xs: '100%', md: 'calc(100% - 256px)' },
+        }}
+      >
         <Box sx={{ mb: 1 }}>
           <Button
             component={Link}
             to="/meetups"
             variant="text"
             startIcon={<span>←</span>}
-            sx={{ textTransform: 'none', color: '#333' }}
+            sx={{ textTransform: 'none', color: '#625c55' }}
           >
             返回活动列表
           </Button>
         </Box>
 
-        {renderContent()}
+        {meetup && (
+          <Box
+            component="nav"
+            aria-label="活动章节"
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 0.5,
+              position: 'fixed',
+              left: { xs: 0, md: 'max(16px, calc(50% - 480px))' },
+              top: '50%',
+              transform: 'translateY(-50%)',
+              zIndex: 1100,
+              p: '6px 0',
+              borderRadius: 8,
+              bgcolor: 'rgba(255,249,240,.88)',
+              backdropFilter: 'blur(12px)',
+              border: 'none',
+            }}
+          >
+            {sectionItems.map(({ label, id: index, title }) => (
+              <Button
+                key={label}
+                aria-label={title}
+                aria-current={activeSection === index ? 'location' : undefined}
+                onClick={() => {
+                  setActiveSection(index);
+                  document
+                    .getElementById(`meetup-section-${index}`)
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                sx={{
+                  minWidth: 40,
+                  minHeight: 44,
+                  p: '6px 2px',
+                  flexDirection: 'column',
+                  gap: '5px',
+                  fontSize: 9,
+                  lineHeight: 1.2,
+                  letterSpacing: 1,
+                  color: activeSection === index ? '#c6532b' : '#9a9187',
+                  borderRadius: 6,
+                  '&:hover': { bgcolor: 'rgba(167,130,90,.08)' },
+                }}
+              >
+                <Box
+                  component="span"
+                  sx={{
+                    width: activeSection === index ? 6 : 4,
+                    height: activeSection === index ? 6 : 4,
+                    borderRadius: '50%',
+                    bgcolor: 'currentColor',
+                    transition: 'all .2s',
+                  }}
+                />
+                {label}
+              </Button>
+            ))}
+          </Box>
+        )}
+        <Box id="meetup-section-0" sx={{ scrollMarginTop: 80 }}>
+          {renderContent()}
+        </Box>
       </Container>
+
+      {meetup &&
+        !isLoading &&
+        (meetup.is_recurring || dayjs(meetup.datetime).isAfter(dayjs())) && (
+          <Box
+            sx={{
+              display: { xs: 'flex', md: 'none' },
+              position: 'fixed',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              zIndex: 1150,
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 2,
+              px: 3,
+              pt: 1.5,
+              pb: 'max(12px, env(safe-area-inset-bottom))',
+              bgcolor: 'rgba(255,252,248,.96)',
+              backdropFilter: 'blur(16px)',
+              borderTop: '1px solid #e8dfd3',
+            }}
+          >
+            {meetup.is_recurring && episode ? (
+              <Button
+                variant="outlined"
+                onClick={handleOpenSpeakerForm}
+                sx={{
+                  flex: 1,
+                  minHeight: 46,
+                  fontSize: 16,
+                  fontWeight: 600,
+                  borderRadius: 8,
+                  borderColor: 'primary.main',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                申请分享
+              </Button>
+            ) : (
+              <Button
+                onClick={() => setShowShareModal(true)}
+                sx={{ fontSize: 15, minHeight: 46 }}
+              >
+                分享邀请
+              </Button>
+            )}
+            <Button
+              variant="contained"
+              disabled={isActionLoading || isCurrentUserRSVPed}
+              onClick={handleJoinMeetup}
+              sx={{
+                flex: 1,
+                minHeight: 46,
+                fontSize: 16,
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                borderRadius: 8,
+                px: 2,
+                bgcolor: 'primary.main',
+                '&:hover': { bgcolor: '#e76b3e' },
+              }}
+            >
+              {isCurrentUserRSVPed ? '已报名' : '报名参加'}
+            </Button>
+          </Box>
+        )}
 
       {/* 报名确认对话框 */}
       <Dialog
@@ -1336,18 +1650,18 @@ const MeetupDetail: React.FC = () => {
 
       {/* 二维码弹窗 */}
       <Dialog
-        open={showQRModal && !!meetup?.cover}
+        open={showQRModal && !!(meetup?.cover || meetup?.qrcode)}
         onClose={() => setShowQRModal(false)}
         maxWidth="sm"
         fullWidth
         keepMounted
         disableEnforceFocus
       >
-        <DialogTitle>扫码进群</DialogTitle>
+        <DialogTitle>活动联系二维码</DialogTitle>
         <DialogContent sx={{ textAlign: 'center', py: 4 }}>
-          {meetup?.cover && (
+          {(meetup?.cover || meetup?.qrcode) && (
             <img
-              src={meetup.cover}
+              src={meetup.cover || meetup.qrcode}
               alt="群聊二维码"
               style={{
                 maxWidth: '80%',
@@ -1362,7 +1676,7 @@ const MeetupDetail: React.FC = () => {
             variant="body1"
             sx={{ color: 'var(--text-light)', mb: 2 }}
           >
-            请使用微信扫描二维码加入群聊
+            请使用微信扫码或长按识别，联系活动组织者
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'center' }}>
