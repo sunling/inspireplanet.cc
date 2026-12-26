@@ -13,6 +13,7 @@ import { MeetupEpisode } from '../../netlify/functions/episodes';
 import { SpeakerSignup } from '../../netlify/functions/speakerSignups';
 import { isOrganizer } from '../../utils/user';
 import {
+  getEpisodeDatetime,
   getNextOccurrence,
   getEpisodeNumber,
   nextUTCOccurrenceDateStr,
@@ -646,16 +647,11 @@ const MeetupDetail: React.FC = () => {
       new URLSearchParams(location.search).get('date')
     );
 
-    // 循环活动：用 episode.date（本地日期）+ meetup 本地时分，避免 UTC 偏移导致日期偏移一天
-    // 普通活动：直接用 meetup.datetime
+    // 期次日期按北京时间保存，先确定该期的时间点，再转为访客当地时间。
     const displayDatetime = (() => {
       if (roundtableDate) return getNextOccurrence(meetup.datetime);
       if (meetup.is_recurring && episode?.date) {
-        const [y, m, d] = episode.date.split('-').map(Number);
-        const baseLocal = dayjs(meetup.datetime);
-        return dayjs(
-          new Date(y, m - 1, d, baseLocal.hour(), baseLocal.minute())
-        );
+        return dayjs(getEpisodeDatetime(meetup.datetime, episode.date));
       }
       return dayjs(meetup.datetime);
     })();
