@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
   signUp: vi.fn(),
+  resend: vi.fn(),
   post: vi.fn(),
   setUserAuth: vi.fn(),
 }));
@@ -85,4 +86,29 @@ describe('login profile token', () => {
     );
     expect(mocks.setUserAuth).toHaveBeenCalledWith('fresh-session', user);
   });
+});
+
+it('distinguishes unconfirmed email from wrong password', async () => {
+  for (const [code, status] of [
+    ['email_not_confirmed', 403],
+    ['invalid_credentials', 401],
+  ]) {
+    mocks.signInWithPassword.mockResolvedValue({ data: {}, error: { code } });
+    expect((await authApi.login(user.email, 'test')).statusCode).toBe(status);
+  }
+  expect(mocks.setUserAuth).not.toHaveBeenCalled();
+});
+
+it('resends signup links through the callback and handles throttling', async () => {
+  mocks.resend
+    .mockResolvedValueOnce({ error: null })
+    .mockResolvedValueOnce({ error: { status: 429 } });
+  expect(await authApi.resendConfirmation(' SELF@example.test ')).toBeNull();
+  expect(mocks.resend).toHaveBeenCalledWith({
+    type: 'signup',
+    email: user.email,
+    options: { emailRedirectTo: 'https://example.test/auth/callback' },
+  });
+  expect((await authApi.resendConfirmation(user.email))?.statusCode).toBe(429);
+  expect(mocks.setUserAuth).not.toHaveBeenCalled();
 });

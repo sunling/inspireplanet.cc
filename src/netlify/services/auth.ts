@@ -55,14 +55,21 @@ export const authApi = {
     password: string
   ): Promise<ApiResponse<{ user: UserInfo; token: string }>> => {
     const { data, error } = await supabaseAuth.auth.signInWithPassword({
-      email,
+      email: email.trim().toLowerCase(),
       password,
     });
     if (error || !data.session) {
-      const message = isEmailNotConfirmed(error?.message)
+      const unconfirmed =
+        error?.code === 'email_not_confirmed' ||
+        isEmailNotConfirmed(error?.message);
+      const message = unconfirmed
         ? '邮箱还未验证，请先打开注册邮件完成确认后再登录'
         : '邮箱或密码错误';
-      return { success: false, statusCode: 401, error: message };
+      return {
+        success: false,
+        statusCode: unconfirmed ? 403 : 401,
+        error: message,
+      };
     }
 
     const token = data.session.access_token;
@@ -76,6 +83,15 @@ export const authApi = {
 
     setUserAuth(token, user);
     return { success: true, statusCode: 200, data: { user, token } };
+  },
+
+  resendConfirmation: async (email: string) => {
+    const { error } = await supabaseAuth.auth.resend({
+      type: 'signup',
+      email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: window.location.origin + '/auth/callback' },
+    });
+    return error ? getSignUpErrorResponse(error) : null;
   },
 
   register: async (data: {

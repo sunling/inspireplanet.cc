@@ -1,3 +1,4 @@
+import { returnPath } from './returnPath';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -36,7 +37,7 @@ const Login: React.FC = () => {
   // 从URL参数中获取重定向地址
   const getRedirectUrl = () => {
     const searchParams = new URLSearchParams(location.search);
-    return searchParams.get('redirect') || '/cards';
+    return returnPath(searchParams.get('redirect'));
   };
 
   // 已登录则直接跳转
@@ -69,6 +70,50 @@ const Login: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const submitInFlight = useRef(false);
   const [success, setSuccess] = useState('');
+
+  const [pending, setPending] = useState('');
+  const [seconds, setSeconds] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [warning, setWarning] = useState('');
+
+  useEffect(() => {
+    if (!seconds) return;
+    const timer = window.setTimeout(() => setSeconds(seconds - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [seconds]);
+
+  const awaitConfirmation = (sent: boolean) => {
+    localStorage.setItem('redirectAfterLogin', getRedirectUrl());
+    setPending(formData.email.trim().toLowerCase());
+    setFormData((prev) => ({ ...prev, password: '' }));
+    setWarning('');
+    setNotice('');
+    if (sent) setSeconds(60);
+  };
+
+  const resend = async () => {
+    if (seconds || submitInFlight.current) return;
+    submitInFlight.current = true;
+    setLoading(true);
+    setWarning('');
+    setNotice('');
+    try {
+      const error = await authApi.resendConfirmation(pending);
+      if (!error || error.statusCode === 429) setSeconds(60);
+      if (error)
+        setWarning(
+          error.statusCode === 429
+            ? '发送次数过多，请稍后再试。'
+            : '暂时无法发送，请稍后重试。'
+        );
+      else setNotice('已提交重发请求，请查收最新邮件。');
+    } catch {
+      setWarning('网络连接失败，请稍后重试。');
+    } finally {
+      submitInFlight.current = false;
+      setLoading(false);
+    }
+  };
 
   // 切换登录/注册模式
   const switchTab = (mode: 'login' | 'register') => {
@@ -163,6 +208,17 @@ const Login: React.FC = () => {
         });
       }
 
+      if (currentMode === 'login' && response.statusCode === 403) {
+        awaitConfirmation(false);
+        return;
+      }
+      if (currentMode === 'register' && response.statusCode === 429) {
+        setSeconds(60);
+        showSnackbar.error(
+          '发送过于频繁，请稍后再试。若已注册，请先查收验证邮件或切换到登录。'
+        );
+        return;
+      }
       if (!response.success) {
         throw new Error(response.error || '操作失败');
       }
@@ -172,9 +228,11 @@ const Login: React.FC = () => {
       );
 
       if (currentMode === 'register' && !response.data?.token) {
+        awaitConfirmation(true);
         return;
       }
 
+      localStorage.removeItem('redirectAfterLogin');
       // 延迟跳转，让用户看到成功消息
       setTimeout(() => {
         try {
@@ -191,6 +249,55 @@ const Login: React.FC = () => {
       setLoading(false);
     }
   };
+
+  if (pending)
+    return (
+      <Container maxWidth="sm" sx={{ py: 8 }}>
+        <Paper sx={{ p: { xs: 3, sm: 5 }, display: 'grid', gap: 2 }}>
+          <Typography variant="h5" component="h1">
+            请验证邮箱
+          </Typography>
+          <Typography sx={{ overflowWrap: 'anywhere' }}>
+            请打开 <strong>{pending}</strong>{' '}
+            收到的最新验证邮件，点击确认链接完成登录。
+          </Typography>
+          <Typography color="text.secondary">
+            没找到邮件？请检查垃圾邮件和邮箱拼写。若在其他浏览器完成验证，请回到这里登录。
+          </Typography>
+          {warning && <Alert severity="warning">{warning}</Alert>}
+          {notice && <Alert severity="success">{notice}</Alert>}
+          <Button
+            variant="contained"
+            disabled={loading || seconds > 0}
+            onClick={resend}
+          >
+            {loading
+              ? '正在发送…'
+              : seconds
+                ? seconds + ' 秒后可重新发送'
+                : '重新发送验证邮件'}
+          </Button>
+          <Button
+            disabled={loading}
+            onClick={() => {
+              setPending('');
+              switchTab('login');
+            }}
+          >
+            已验证，返回登录
+          </Button>
+          <Button
+            disabled={loading}
+            onClick={() => {
+              setPending('');
+              switchTab('register');
+            }}
+          >
+            修改注册邮箱
+          </Button>
+        </Paper>
+      </Container>
+    );
 
   return (
     <Box
@@ -318,7 +425,7 @@ const Login: React.FC = () => {
               type="submit"
               variant="contained"
               color="primary"
-              disabled={loading}
+              disabled={loading || (currentMode === 'register' && seconds > 0)}
               sx={{
                 mt: 4,
                 py: 1.5,
@@ -343,6 +450,8 @@ const Login: React.FC = () => {
                 </Box>
               ) : currentMode === 'login' ? (
                 '登录'
+              ) : seconds ? (
+                seconds + ' 秒后可注册'
               ) : (
                 '注册'
               )}
@@ -351,7 +460,9 @@ const Login: React.FC = () => {
 
           <Box sx={{ mt: 3 }}>
             <Divider sx={{ mb: 2 }}>
-              <Typography variant="body2" color="text.secondary">或</Typography>
+              <Typography variant="body2" color="text.secondary">
+                或
+              </Typography>
             </Divider>
             <Button
               fullWidth
@@ -361,7 +472,9 @@ const Login: React.FC = () => {
                 localStorage.setItem('redirectAfterLogin', getRedirectUrl());
                 supabaseAuth.auth.signInWithOAuth({
                   provider: 'google',
-                  options: { redirectTo: `${window.location.origin}/auth/callback` },
+                  options: {
+                    redirectTo: `${window.location.origin}/auth/callback`,
+                  },
                 });
               }}
               sx={{
@@ -388,7 +501,11 @@ const Login: React.FC = () => {
             <Link
               href="/"
               variant="body2"
-              sx={{ color: 'blue', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
+              sx={{
+                color: 'blue',
+                textDecoration: 'none',
+                '&:hover': { textDecoration: 'underline' },
+              }}
             >
               返回首页
             </Link>
@@ -396,7 +513,11 @@ const Login: React.FC = () => {
             <Link
               href="/forgot-password"
               variant="body2"
-              sx={{ color: 'blue', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
+              sx={{
+                color: 'blue',
+                textDecoration: 'none',
+                '&:hover': { textDecoration: 'underline' },
+              }}
             >
               忘记密码
             </Link>

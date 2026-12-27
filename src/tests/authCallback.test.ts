@@ -58,3 +58,38 @@ it('does not fall back to register or authenticate a fake profile on backend fai
   expect(mocks.setUserAuth).not.toHaveBeenCalled();
   expect(mocks.navigate).not.toHaveBeenCalled();
 });
+
+it.each([
+  [
+    '/meetup-detail?id=39&date=2026-12-27#join',
+    '/meetup-detail?id=39&date=2026-12-27#join',
+  ],
+  ['//elsewhere.test', '/cards'],
+  ['https://elsewhere.test', '/cards'],
+])(
+  'restores an internal destination after email confirmation: %s',
+  async (path, expected) => {
+    vi.stubGlobal('window', { location: { search: '', hash: '' } });
+    vi.stubGlobal('localStorage', { getItem: () => path, removeItem: vi.fn() });
+    mocks.post.mockResolvedValue({ success: true, data: { user } });
+    AuthCallback({});
+    mocks.effect!();
+    await vi.waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith(expected, { replace: true })
+    );
+    expect(mocks.exchangeCodeForSession).not.toHaveBeenCalled();
+  }
+);
+
+it('reports expired links even with an existing session', async () => {
+  vi.stubGlobal('window', {
+    location: {
+      search: '',
+      hash: '#error=access_denied&error_code=otp_expired',
+    },
+  });
+  AuthCallback({});
+  mocks.effect!();
+  await vi.waitFor(() => expect(mocks.setError).toHaveBeenCalled());
+  expect(mocks.post).not.toHaveBeenCalled();
+});
