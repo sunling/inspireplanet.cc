@@ -64,8 +64,11 @@ it.each([
     '/meetup-detail?id=39&date=2026-12-27#join',
     '/meetup-detail?id=39&date=2026-12-27#join',
   ],
-  ['//elsewhere.test', '/cards'],
-  ['https://elsewhere.test', '/cards'],
+  [null, '/'],
+  ['/cards', '/'],
+  ['/cards/?tab=all#latest', '/'],
+  ['//elsewhere.test', '/'],
+  ['https://elsewhere.test', '/'],
 ])(
   'restores an internal destination after email confirmation: %s',
   async (path, expected) => {

@@ -238,7 +238,7 @@ const Login: React.FC = () => {
         try {
           navigate(getRedirectUrl());
         } catch (err) {
-          navigate('/cards');
+          navigate('/');
         }
       }, 800);
     } catch (error: any) {

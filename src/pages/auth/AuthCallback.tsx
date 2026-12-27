@@ -59,7 +59,7 @@ const AuthCallback: React.FC = () => {
       }
       setUserAuth(token, res.data.user);
 
-      // 获取之前保存的重定向URL，默认跳转到/cards
+      // 获取之前保存的重定向URL，默认返回首页
       const redirectUrl = returnPath(
         localStorage.getItem('redirectAfterLogin')
       );

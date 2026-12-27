@@ -5,6 +5,8 @@ export function returnPath(value: string | null): string {
     /^\/[/\\]/.test(value) ||
     /[\r\n\t]/.test(value)
   )
-    return '/cards';
-  return value;
+    return '/';
+  // Older sign-ins may have saved the hidden cards page as their default.
+  const path = new URL(value, 'https://inspireplanet.cc').pathname;
+  return /^\/cards\/*$/i.test(path) ? '/' : value;
 }
